@@ -36,15 +36,7 @@ _DN_SHORT = {
     "givenName": "GN",
 }
 _DN_FIRST = ("commonName", "organizationName", "organizationalUnitName")
-_KEY_USAGE = (
-    "digital_signature",
-    "content_commitment",
-    "key_encipherment",
-    "data_encipherment",
-    "key_agreement",
-    "key_cert_sign",
-    "crl_sign",
-)
+_KEY_USAGE = ("digital_signature", "content_commitment", "key_encipherment", "data_encipherment", "key_agreement", "key_cert_sign", "crl_sign")
 _CURVE_LABELS = {
     "secp256r1": "P-256",
     "secp384r1": "P-384",
@@ -165,20 +157,11 @@ def probe_certificate(host: str, timeout: float, *, port: int = 443) -> LeafCert
             alpn = tls.selected_alpn_protocol() if hasattr(tls, "selected_alpn_protocol") else None
             chain_ders = tls.get_unverified_chain() if hasattr(tls, "get_unverified_chain") else ()
     leaf = _leaf_from_certificate(x509.load_der_x509_certificate(der))
-    chain = tuple(
-        _leaf_from_certificate(x509.load_der_x509_certificate(item))
-        for item in chain_ders or ()
-        if item != der
-    )
+    chain = tuple(_leaf_from_certificate(x509.load_der_x509_certificate(item)) for item in chain_ders or () if item != der)
     return replace(leaf, tls_version=version, cipher=cipher, alpn=alpn, chain=chain)
 
 
-def lookup(
-    host: str,
-    *,
-    timeout: float = DEFAULT_TIMEOUT,
-    probe: Probe | None = None,
-) -> InfoResult:
+def lookup(host: str, *, timeout: float = DEFAULT_TIMEOUT, probe: Probe | None = None) -> InfoResult:
     """Return the TLS leaf details of one host.
 
     Parameters
@@ -237,10 +220,7 @@ def _cipher_line(cipher: tuple[str, str, int] | None) -> str | None:
 
 def _result_from_leaf(host: str, leaf: LeafCert) -> InfoResult:
     constraints = _basic_constraints(leaf.basic_constraints)
-    chain = tuple(
-        _result_from_leaf(f"{host} chain {index}", item)
-        for index, item in enumerate(leaf.chain, start=2)
-    )
+    chain = tuple(_result_from_leaf(f"{host} chain {index}", item) for index, item in enumerate(leaf.chain, start=2))
     return InfoResult(
         host,
         "ok",
@@ -548,9 +528,7 @@ _EXTENSION_LABELS = {
     ExtensionOID.OCSP_NO_CHECK: "OCSP No Check",
     ExtensionOID.PRECERT_POISON: "Precertificate Poison",
     ExtensionOID.SIGNED_CERTIFICATE_TIMESTAMPS: "Signed Certificate Timestamps",
-    ExtensionOID.PRECERT_SIGNED_CERTIFICATE_TIMESTAMPS: (
-        "Precertificate Signed Certificate Timestamps"
-    ),
+    ExtensionOID.PRECERT_SIGNED_CERTIFICATE_TIMESTAMPS: ("Precertificate Signed Certificate Timestamps"),
     ExtensionOID.PRIVATE_KEY_USAGE_PERIOD: "Private Key Usage Period",
     ExtensionOID.SUBJECT_DIRECTORY_ATTRIBUTES: "Subject Directory Attributes",
     ExtensionOID.MS_CERTIFICATE_TEMPLATE: "Microsoft Certificate Template",
@@ -563,10 +541,7 @@ _EXTENSION_LABELS = {
 
 def _fingerprint(cert: x509.Certificate, algorithm: str) -> str:
     der = cert.public_bytes(serialization.Encoding.DER)
-    if algorithm == "sha1":
-        digest = hashlib.sha1(der, usedforsecurity=False).digest()
-    else:
-        digest = hashlib.new(algorithm, der).digest()
+    digest = hashlib.sha1(der, usedforsecurity=False).digest() if algorithm == "sha1" else hashlib.new(algorithm, der).digest()
     return ":".join(f"{byte:02X}" for byte in digest)
 
 
@@ -612,10 +587,7 @@ def _format_extension_value(value: x509.ExtensionType) -> str:
         return ", ".join(feature.name for feature in value)
     if isinstance(value, (x509.OCSPNoCheck, x509.PrecertPoison)):
         return "yes"
-    if isinstance(
-        value,
-        (x509.SignedCertificateTimestamps, x509.PrecertificateSignedCertificateTimestamps),
-    ):
+    if isinstance(value, (x509.SignedCertificateTimestamps, x509.PrecertificateSignedCertificateTimestamps)):
         return "; ".join(_format_sct(stamp) for stamp in value)
     if isinstance(value, x509.PrivateKeyUsagePeriod):
         return _format_private_key_period(value)
@@ -691,11 +663,7 @@ def _format_distribution_point(point: x509.DistributionPoint) -> str:
     if names:
         parts.append(names)
     if point.relative_name is not None:
-        pairs = tuple(
-            (_oid_label(attr.oid), str(attr.value).strip())
-            for attr in point.relative_name
-            if str(attr.value).strip()
-        )
+        pairs = tuple((_oid_label(attr.oid), str(attr.value).strip()) for attr in point.relative_name if str(attr.value).strip())
         relative = format_dn(pairs)
         if relative:
             parts.append(relative)
@@ -708,9 +676,7 @@ def _format_distribution_point(point: x509.DistributionPoint) -> str:
     return ", ".join(parts)
 
 
-def _format_access_descriptions(
-    value: x509.AuthorityInformationAccess | x509.SubjectInformationAccess,
-) -> str:
+def _format_access_descriptions(value: x509.AuthorityInformationAccess | x509.SubjectInformationAccess) -> str:
     parts: list[str] = []
     for desc in value:
         location = _aia_location(desc.access_location)
@@ -752,9 +718,7 @@ def _format_ms_template(value: x509.MSCertificateTemplate) -> str:
 def _general_names(names: Iterable[x509.GeneralName] | None) -> str:
     if not names:
         return ""
-    return ", ".join(
-        f"{kind}:{value}" for kind, value in (_general_name(name) for name in names) if value
-    )
+    return ", ".join(f"{kind}:{value}" for kind, value in (_general_name(name) for name in names) if value)
 
 
 def _extension_bytes(value: x509.ExtensionType) -> str:

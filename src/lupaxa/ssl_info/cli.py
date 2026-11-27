@@ -53,45 +53,12 @@ def _program_name(argv0: str) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the ``ssl-info`` argument parser."""
-    parser = argparse.ArgumentParser(
-        prog=_program_name(sys.argv[0]),
-        description="Show TLS leaf-certificate details for port 443.",
-    )
-    parser.add_argument(
-        "hosts",
-        nargs="*",
-        metavar="HOST",
-        help="Hostname to inspect; repeat for more than one",
-    )
-    parser.add_argument(
-        "-f",
-        "--file",
-        action="append",
-        default=[],
-        metavar="PATH",
-        help="File of hostnames, one per line (`-` reads stdin)",
-    )
-    parser.add_argument(
-        "-t",
-        "--timeout",
-        type=_positive_timeout,
-        default=DEFAULT_TIMEOUT,
-        metavar="SECONDS",
-        help=f"Connection timeout in seconds (default: {DEFAULT_TIMEOUT:g})",
-    )
-    parser.add_argument(
-        "-s",
-        "--sort",
-        choices=("host", "issuer", "not-before", "not-after"),
-        help="Sort blocks by host, issuer, not-before, or not-after",
-    )
-    parser.add_argument(
-        "--order",
-        type=_sort_order,
-        default=None,
-        metavar="DIRECTION",
-        help="Sort ascending or descending (default: ascending)",
-    )
+    parser = argparse.ArgumentParser(prog=_program_name(sys.argv[0]), description="Show TLS leaf-certificate details for port 443.")
+    parser.add_argument("hosts", nargs="*", metavar="HOST", help="Hostname to inspect; repeat for more than one")
+    parser.add_argument("-f", "--file", action="append", default=[], metavar="PATH", help="File of hostnames, one per line (`-` reads stdin)")
+    parser.add_argument("-t", "--timeout", type=_positive_timeout, default=DEFAULT_TIMEOUT, metavar="SECONDS", help=f"Connection timeout in seconds (default: {DEFAULT_TIMEOUT:g})")
+    parser.add_argument("-s", "--sort", choices=("host", "issuer", "not-before", "not-after"), help="Sort blocks by host, issuer, not-before, or not-after")
+    parser.add_argument("--order", type=_sort_order, default=None, metavar="DIRECTION", help="Sort ascending or descending (default: ascending)")
     parser.add_argument("--version", action="version", version=get_version())
     return parser
 
@@ -125,20 +92,7 @@ def read_domains(path: str) -> list[str]:
 
 
 _MISSING = "—"
-_MONTHS = (
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-)
+_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 _CORE_FIELDS = (
     ("Subject", "subject"),
     ("Issuer", "issuer"),
@@ -149,13 +103,7 @@ _CORE_FIELDS = (
     ("Signature", "signature"),
     ("Public Key", "public_key"),
 )
-_FOUND_FIELDS = (
-    ("TLS Version", "tls_version"),
-    ("Cipher", "cipher"),
-    ("ALPN", "alpn"),
-    ("Fingerprint SHA-1", "fingerprint_sha1"),
-    ("Fingerprint SHA-256", "fingerprint_sha256"),
-)
+_FOUND_FIELDS = (("TLS Version", "tls_version"), ("Cipher", "cipher"), ("ALPN", "alpn"), ("Fingerprint SHA-1", "fingerprint_sha1"), ("Fingerprint SHA-256", "fingerprint_sha256"))
 _EXTENSION_FIELDS = (
     ("Subject Alternative Names", "subject_alternative_names"),
     ("Key Usage", "key_usage"),
@@ -172,11 +120,7 @@ _EXTENSION_FIELDS = (
 def format_instant(when: datetime) -> str:
     """Return an ordinal UTC date and time, such as ``11th November 2026 00:00:00 UTC``."""
     moment = when.astimezone(UTC)
-    suffix = (
-        "th"
-        if 11 <= moment.day % 100 <= 13
-        else {1: "st", 2: "nd", 3: "rd"}.get(moment.day % 10, "th")
-    )
+    suffix = "th" if 11 <= moment.day % 100 <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(moment.day % 10, "th")
     clock = f"{moment.hour:02d}:{moment.minute:02d}:{moment.second:02d}"
     return f"{moment.day}{suffix} {_MONTHS[moment.month - 1]} {moment.year} {clock} UTC"
 
@@ -280,10 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     for host in hosts:
         bare, scheme = _strip_http_scheme(host)
         if scheme is not None:
-            print(
-                f"{name}: removed {scheme} from {host}; it is not needed",
-                file=sys.stderr,
-            )
+            print(f"{name}: removed {scheme} from {host}; it is not needed", file=sys.stderr)
         result = lookup(bare, timeout=args.timeout)
         results.append(result)
         if result.status == "invalid":

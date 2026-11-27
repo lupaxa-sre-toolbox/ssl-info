@@ -11,48 +11,22 @@ from pathlib import Path
 import pytest
 from test_lookup import _leaf
 
-from lupaxa.ssl_info.cli import (
-    expand_domains,
-    format_block,
-    format_blocks,
-    format_instant,
-    main,
-    read_domains,
-)
+from lupaxa.ssl_info.cli import expand_domains, format_block, format_blocks, format_instant, main, read_domains
 from lupaxa.ssl_info.lookup import InfoResult, lookup
 
 
-def _ok(
-    host: str,
-    *,
-    issuer: str | None = "CN=R3, O=Let's Encrypt",
-    not_before: datetime | None = None,
-    not_after: datetime | None = None,
-) -> InfoResult:
+def _ok(host: str, *, issuer: str | None = "CN=R3, O=Let's Encrypt", not_before: datetime | None = None, not_after: datetime | None = None) -> InfoResult:
     return InfoResult(
-        host,
-        "ok",
-        subject="CN=www.example.com",
-        issuer=issuer,
-        version="v3",
-        serial="4A3F2",
-        not_before=not_before,
-        not_after=not_after,
-        signature="sha256WithRSAEncryption",
-        public_key="RSA 2048",
+        host, "ok", subject="CN=www.example.com", issuer=issuer, version="v3", serial="4A3F2", not_before=not_before, not_after=not_after, signature="sha256WithRSAEncryption", public_key="RSA 2048"
     )
 
 
 def test_format_instant_ordinals() -> None:
     assert format_instant(datetime(2026, 11, 11, tzinfo=UTC)) == "11th November 2026 00:00:00 UTC"
-    assert (
-        format_instant(datetime(2026, 1, 1, 1, 2, 3, tzinfo=UTC)) == "1st January 2026 01:02:03 UTC"
-    )
+    assert format_instant(datetime(2026, 1, 1, 1, 2, 3, tzinfo=UTC)) == "1st January 2026 01:02:03 UTC"
     assert format_instant(datetime(2026, 1, 2, tzinfo=UTC)) == "2nd January 2026 00:00:00 UTC"
     assert format_instant(datetime(2026, 1, 3, tzinfo=UTC)) == "3rd January 2026 00:00:00 UTC"
-    assert format_instant(datetime(2026, 11, 9, 23, 59, 59, tzinfo=UTC)) == (
-        "9th November 2026 23:59:59 UTC"
-    )
+    assert format_instant(datetime(2026, 11, 9, 23, 59, 59, tzinfo=UTC)) == ("9th November 2026 23:59:59 UTC")
     assert format_instant(datetime(2026, 11, 12, tzinfo=UTC)) == "12th November 2026 00:00:00 UTC"
     assert format_instant(datetime(2026, 11, 13, tzinfo=UTC)) == "13th November 2026 00:00:00 UTC"
 
@@ -68,9 +42,7 @@ def test_format_block_labels_and_missing_field() -> None:
     assert "  Error:" not in block
 
 
-def test_ok_host_prints_leaf_fields_in_order(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_ok_host_prints_leaf_fields_in_order(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     not_before = datetime(2026, 8, 11, tzinfo=UTC)
     not_after = datetime(2026, 11, 9, 23, 59, 59, tzinfo=UTC)
     leaf = _leaf(
@@ -84,10 +56,7 @@ def test_ok_host_prints_leaf_fields_in_order(
         subject_key_identifier=bytes.fromhex("a1b2c3d4"),
         certificate_policies=("2.23.140.1.2.1",),
         crl_distribution_points=("http://crl.example/example.crl",),
-        authority_information_access=(
-            ("OCSP", "http://ocsp.example"),
-            ("CA Issuers", "http://certs.example/ca.crt"),
-        ),
+        authority_information_access=(("OCSP", "http://ocsp.example"), ("CA Issuers", "http://certs.example/ca.crt")),
     )
 
     def fake(host: str, timeout: float) -> InfoResult:
@@ -118,23 +87,9 @@ def test_ok_host_prints_leaf_fields_in_order(
     ]
 
 
-def test_found_fields_and_chain_are_printed(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    extra = replace(
-        _leaf(subject=(("commonName", "Intermediate"),)),
-        extensions=(("Basic Constraints", "CA: true"),),
-        fingerprint_sha256="AA:BB",
-    )
-    leaf = replace(
-        _leaf(),
-        tls_version="TLSv1.3",
-        cipher="TLS_AES_128_GCM_SHA256 (128 bits)",
-        alpn="h2",
-        fingerprint_sha256="CC:DD",
-        extensions=(("Key Usage", "digital_signature"),),
-        chain=(extra,),
-    )
+def test_found_fields_and_chain_are_printed(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    extra = replace(_leaf(subject=(("commonName", "Intermediate"),)), extensions=(("Basic Constraints", "CA: true"),), fingerprint_sha256="AA:BB")
+    leaf = replace(_leaf(), tls_version="TLSv1.3", cipher="TLS_AES_128_GCM_SHA256 (128 bits)", alpn="h2", fingerprint_sha256="CC:DD", extensions=(("Key Usage", "digital_signature"),), chain=(extra,))
 
     def fake(host: str, timeout: float) -> InfoResult:
         return lookup(host, timeout=timeout, probe=lambda _host, _timeout: leaf)
@@ -185,9 +140,7 @@ def test_help_version_and_missing_host(capsys: pytest.CaptureFixture[str]) -> No
     assert "usage:" in capsys.readouterr().out.lower()
 
 
-def test_http_scheme_is_removed_with_a_warning(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_http_scheme_is_removed_with_a_warning(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     seen: list[str] = []
 
     def fake(host: str, **_kwargs: object) -> InfoResult:
@@ -210,11 +163,7 @@ def test_scheme_with_a_path_stays_invalid(capsys: pytest.CaptureFixture[str]) ->
     assert captured.out == "example.com/docs\n  Error: Invalid Host\n"
 
 
-def test_file_and_comma_order(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-) -> None:
+def test_file_and_comma_order(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     seen: list[str] = []
 
     def fake(host: str, **_kwargs: object) -> InfoResult:
@@ -242,9 +191,7 @@ def test_stdin_file(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen == ["example.com"]
 
 
-def test_sort_missing_values_stay_last(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_sort_missing_values_stay_last(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     early = datetime(2026, 1, 1, tzinfo=UTC)
     late = datetime(2027, 1, 1, tzinfo=UTC)
     rows = {
@@ -269,9 +216,7 @@ def test_sort_missing_values_stay_last(
     assert date_out.index("b.example") < date_out.index("a.example") < date_out.index("z.example")
 
 
-def test_sort_not_before_missing_stays_last(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_sort_not_before_missing_stays_last(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     early = datetime(2026, 1, 1, tzinfo=UTC)
     late = datetime(2027, 1, 1, tzinfo=UTC)
     rows = {
@@ -299,9 +244,7 @@ def test_bad_timeout() -> None:
     assert main(["example.com", "--timeout", "nope"]) == 2
 
 
-def test_module_argv_names_ssl_info(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_module_argv_names_ssl_info(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(sys, "argv", ["lupaxa/ssl_info/__main__.py"])
     assert main(["--timeout", "0", "example.com"]) == 2
     error = capsys.readouterr().err

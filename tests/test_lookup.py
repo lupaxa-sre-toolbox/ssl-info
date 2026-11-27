@@ -16,23 +16,13 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
 from cryptography.x509.oid import AuthorityInformationAccessOID, ExtendedKeyUsageOID, NameOID
 
-from lupaxa.ssl_info.lookup import (
-    LeafCert,
-    _enabled_key_usages,
-    _leaf_from_certificate,
-    _oid_label,
-    lookup,
-    probe_certificate,
-)
+from lupaxa.ssl_info.lookup import LeafCert, _enabled_key_usages, _leaf_from_certificate, _oid_label, lookup, probe_certificate
 
 
 def _leaf(
     *,
     subject: tuple[tuple[str, str], ...] = (("commonName", "www.example.com"),),
-    issuer: tuple[tuple[str, str], ...] = (
-        ("commonName", "R3"),
-        ("organizationName", "Let's Encrypt"),
-    ),
+    issuer: tuple[tuple[str, str], ...] = (("commonName", "R3"), ("organizationName", "Let's Encrypt")),
     serial_number: int = 0x4A3F2,
     not_before: datetime | None = None,
     not_after: datetime | None = None,
@@ -75,17 +65,8 @@ def test_populated_leaf_formats_fields() -> None:
     result = lookup(
         "Example.COM.",
         probe=lambda _host, _timeout: _leaf(
-            subject=(
-                ("countryName", "US"),
-                ("organizationalUnitName", "Ops"),
-                ("organizationName", "Example Inc"),
-                ("commonName", "www.example.com"),
-                ("organizationalUnitName", "Net"),
-            ),
-            subject_alternative_names=(
-                ("DNS", "example.com"),
-                ("DNS", "www.example.com"),
-            ),
+            subject=(("countryName", "US"), ("organizationalUnitName", "Ops"), ("organizationName", "Example Inc"), ("commonName", "www.example.com"), ("organizationalUnitName", "Net")),
+            subject_alternative_names=(("DNS", "example.com"), ("DNS", "www.example.com")),
             key_usage=("digital_signature", "key_encipherment"),
             extended_key_usage=("serverAuth",),
             basic_constraints=(False, None),
@@ -93,10 +74,7 @@ def test_populated_leaf_formats_fields() -> None:
             subject_key_identifier=bytes.fromhex("a1b2c3d4"),
             certificate_policies=("2.23.140.1.2.1",),
             crl_distribution_points=("http://crl.example/example.crl",),
-            authority_information_access=(
-                ("OCSP", "http://ocsp.example"),
-                ("CA Issuers", "http://certs.example/ca.crt"),
-            ),
+            authority_information_access=(("OCSP", "http://ocsp.example"), ("CA Issuers", "http://certs.example/ca.crt")),
         ),
     )
     assert result.host == "example.com"
@@ -115,59 +93,33 @@ def test_populated_leaf_formats_fields() -> None:
     assert result.subject_key_identifier == "A1:B2:C3:D4"
     assert result.certificate_policies == "2.23.140.1.2.1"
     assert result.crl_distribution_points == "http://crl.example/example.crl"
-    assert result.authority_information_access == (
-        "OCSP: http://ocsp.example, CA Issuers: http://certs.example/ca.crt"
-    )
+    assert result.authority_information_access == ("OCSP: http://ocsp.example, CA Issuers: http://certs.example/ca.crt")
     assert result.error is None
 
 
 def test_dn_escaping_and_empty_name() -> None:
-    escaped = lookup(
-        "example.com",
-        probe=lambda _host, _timeout: _leaf(
-            subject=(
-                ("organizationName", "Example, Inc"),
-                ("commonName", "#hash"),
-                ("localityName", "City "),
-            ),
-        ),
-    )
+    escaped = lookup("example.com", probe=lambda _host, _timeout: _leaf(subject=(("organizationName", "Example, Inc"), ("commonName", "#hash"), ("localityName", "City "))))
     assert escaped.subject == r"CN=\#hash, O=Example\, Inc, L=City\ "
-    blank = lookup(
-        "example.com",
-        probe=lambda _host, _timeout: _leaf(subject=(("commonName", "   "),)),
-    )
+    blank = lookup("example.com", probe=lambda _host, _timeout: _leaf(subject=(("commonName", "   "),)))
     assert blank.status == "ok"
     assert blank.subject is None
 
 
 def test_serial_zero_and_naive_datetime() -> None:
-    result = lookup(
-        "example.com",
-        probe=lambda _host, _timeout: _leaf(
-            serial_number=0,
-            not_after=datetime(2026, 11, 9, 23, 59, 59),
-        ),
-    )
+    result = lookup("example.com", probe=lambda _host, _timeout: _leaf(serial_number=0, not_after=datetime(2026, 11, 9, 23, 59, 59)))
     assert result.serial == "0"
     assert result.not_after == datetime(2026, 11, 9, 23, 59, 59, tzinfo=UTC)
 
 
 def test_missing_and_empty_extensions_stay_none() -> None:
-    result = lookup(
-        "example.com",
-        probe=lambda _host, _timeout: _leaf(key_usage=(), certificate_policies=()),
-    )
+    result = lookup("example.com", probe=lambda _host, _timeout: _leaf(key_usage=(), certificate_policies=()))
     assert result.key_usage is None
     assert result.certificate_policies is None
     assert result.basic_constraints is None
 
 
 def test_path_length_zero_is_shown() -> None:
-    result = lookup(
-        "example.com",
-        probe=lambda _host, _timeout: _leaf(basic_constraints=(True, 0)),
-    )
+    result = lookup("example.com", probe=lambda _host, _timeout: _leaf(basic_constraints=(True, 0)))
     assert result.basic_constraints == "CA: true, Path Length: 0"
 
 
@@ -262,36 +214,13 @@ def test_leaf_from_certificate_reads_extensions() -> None:
             (x509.BasicConstraints(ca=True, path_length=0), False),
             (x509.AuthorityKeyIdentifier(authority_key_id, None, None), False),
             (x509.SubjectKeyIdentifier(subject_key_id), False),
-            (
-                x509.CertificatePolicies(
-                    [x509.PolicyInformation(x509.ObjectIdentifier("2.23.140.1.2.1"), None)]
-                ),
-                False,
-            ),
-            (
-                x509.CRLDistributionPoints(
-                    [
-                        x509.DistributionPoint(
-                            [x509.UniformResourceIdentifier(crl_uri)],
-                            None,
-                            None,
-                            None,
-                        )
-                    ]
-                ),
-                False,
-            ),
+            (x509.CertificatePolicies([x509.PolicyInformation(x509.ObjectIdentifier("2.23.140.1.2.1"), None)]), False),
+            (x509.CRLDistributionPoints([x509.DistributionPoint([x509.UniformResourceIdentifier(crl_uri)], None, None, None)]), False),
             (
                 x509.AuthorityInformationAccess(
                     [
-                        x509.AccessDescription(
-                            AuthorityInformationAccessOID.OCSP,
-                            x509.UniformResourceIdentifier(ocsp_uri),
-                        ),
-                        x509.AccessDescription(
-                            AuthorityInformationAccessOID.CA_ISSUERS,
-                            x509.UniformResourceIdentifier(ca_issuers_uri),
-                        ),
+                        x509.AccessDescription(AuthorityInformationAccessOID.OCSP, x509.UniformResourceIdentifier(ocsp_uri)),
+                        x509.AccessDescription(AuthorityInformationAccessOID.CA_ISSUERS, x509.UniformResourceIdentifier(ca_issuers_uri)),
                     ]
                 ),
                 False,
@@ -299,12 +228,7 @@ def test_leaf_from_certificate_reads_extensions() -> None:
         ),
     )
     leaf = _leaf_from_certificate(cert)
-    assert leaf.subject_alternative_names == (
-        ("DNS", "www.example.com"),
-        ("IP", "192.0.2.10"),
-        ("email", "admin@example.com"),
-        ("DN", "CN=dir.example"),
-    )
+    assert leaf.subject_alternative_names == (("DNS", "www.example.com"), ("IP", "192.0.2.10"), ("email", "admin@example.com"), ("DN", "CN=dir.example"))
     assert leaf.signature_algorithm == "sha256WithRSAEncryption"
     assert leaf.key_usage == ("digital_signature", "key_encipherment")
     assert leaf.extended_key_usage == ("serverAuth",)
@@ -313,10 +237,7 @@ def test_leaf_from_certificate_reads_extensions() -> None:
     assert leaf.subject_key_identifier == subject_key_id
     assert leaf.certificate_policies == ("2.23.140.1.2.1",)
     assert leaf.crl_distribution_points == (crl_uri,)
-    assert leaf.authority_information_access == (
-        ("OCSP", ocsp_uri),
-        ("CA Issuers", ca_issuers_uri),
-    )
+    assert leaf.authority_information_access == (("OCSP", ocsp_uri), ("CA Issuers", ca_issuers_uri))
     assert leaf.public_key == "RSA 2048"
     p256 = ec.generate_private_key(ec.SECP256R1())
     p256_leaf = _leaf_from_certificate(_self_signed(p256, algorithm=hashes.SHA256()))
@@ -325,9 +246,7 @@ def test_leaf_from_certificate_reads_extensions() -> None:
     ed_leaf = _leaf_from_certificate(_self_signed(ed_key, algorithm=None))
     assert ed_leaf.public_key == "Ed25519"
     found = dict(leaf.extensions)
-    assert found["Subject Alternative Names"] == (
-        "DNS:www.example.com, IP:192.0.2.10, email:admin@example.com, DN:CN=dir.example"
-    )
+    assert found["Subject Alternative Names"] == ("DNS:www.example.com, IP:192.0.2.10, email:admin@example.com, DN:CN=dir.example")
     assert found["Key Usage"] == "digital_signature, key_encipherment"
     assert found["Basic Constraints"] == "CA: true, Path Length: 0"
     assert found["Certificate Policies"] == "2.23.140.1.2.1"
@@ -358,24 +277,8 @@ def test_extra_extensions_are_kept() -> None:
             ),
             (x509.TLSFeature([x509.TLSFeatureType.status_request]), False),
             (x509.UnrecognizedExtension(unknown, b"\x01\x02"), False),
-            (
-                x509.CertificatePolicies(
-                    [
-                        x509.PolicyInformation(
-                            x509.ObjectIdentifier("1.2.3.4.5"),
-                            ["http://cps.example/policy"],
-                        )
-                    ]
-                ),
-                False,
-            ),
-            (
-                x509.NameConstraints(
-                    [x509.DNSName("example.com")],
-                    [x509.DNSName("no.test")],
-                ),
-                False,
-            ),
+            (x509.CertificatePolicies([x509.PolicyInformation(x509.ObjectIdentifier("1.2.3.4.5"), ["http://cps.example/policy"])]), False),
+            (x509.NameConstraints([x509.DNSName("example.com")], [x509.DNSName("no.test")]), False),
             (x509.OCSPNoCheck(), False),
             (x509.InhibitAnyPolicy(0), False),
         ),
@@ -411,18 +314,9 @@ def test_unregistered_oids_use_dotted_string() -> None:
             (
                 x509.AuthorityInformationAccess(
                     [
-                        x509.AccessDescription(
-                            AuthorityInformationAccessOID.OCSP,
-                            x509.UniformResourceIdentifier(ocsp_uri),
-                        ),
-                        x509.AccessDescription(
-                            AuthorityInformationAccessOID.CA_ISSUERS,
-                            x509.UniformResourceIdentifier(ca_issuers_uri),
-                        ),
-                        x509.AccessDescription(
-                            unknown,
-                            x509.UniformResourceIdentifier(custom_uri),
-                        ),
+                        x509.AccessDescription(AuthorityInformationAccessOID.OCSP, x509.UniformResourceIdentifier(ocsp_uri)),
+                        x509.AccessDescription(AuthorityInformationAccessOID.CA_ISSUERS, x509.UniformResourceIdentifier(ca_issuers_uri)),
+                        x509.AccessDescription(unknown, x509.UniformResourceIdentifier(custom_uri)),
                     ]
                 ),
                 False,
@@ -434,11 +328,7 @@ def test_unregistered_oids_use_dotted_string() -> None:
     assert ("commonName", "www.example.com") in leaf.subject
     assert "Unknown OID" not in {name for name, _value in leaf.subject}
     assert leaf.extended_key_usage == ("1.2.3.4.5",)
-    assert leaf.authority_information_access == (
-        ("OCSP", ocsp_uri),
-        ("CA Issuers", ca_issuers_uri),
-        ("1.2.3.4.5", custom_uri),
-    )
+    assert leaf.authority_information_access == (("OCSP", ocsp_uri), ("CA Issuers", ca_issuers_uri), ("1.2.3.4.5", custom_uri))
     assert leaf.signature_algorithm == "sha256WithRSAEncryption"
     assert _oid_label(NameOID.COMMON_NAME) == "commonName"
 
@@ -447,15 +337,7 @@ def test_invalid_host_does_not_call_the_probe() -> None:
     def probe(_host: str, _timeout: float) -> LeafCert:
         raise AssertionError("invalid hosts are not probed")
 
-    for host in (
-        "https://example.com",
-        "example.com:443",
-        "  ",
-        "not a host",
-        "[192.0.2.1]",
-        "fe80::1%eth0",
-        "[fe80::1%eth0]",
-    ):
+    for host in ("https://example.com", "example.com:443", "  ", "not a host", "[192.0.2.1]", "fe80::1%eth0", "[fe80::1%eth0]"):
         result = lookup(host, probe=probe)
         assert result.status == "invalid"
     blank = lookup("   ", probe=probe)
@@ -541,13 +423,7 @@ def _write_cert(tmp_path: Path) -> tuple[Path, Path, datetime]:
     cert_path = tmp_path / "cert.pem"
     key_path = tmp_path / "key.pem"
     cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    key_path.write_bytes(
-        key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.TraditionalOpenSSL,
-            serialization.NoEncryption(),
-        )
-    )
+    key_path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()))
     return cert_path, key_path, not_after
 
 
@@ -609,11 +485,7 @@ def test_empty_peer_certificate_and_sni(monkeypatch: pytest.MonkeyPatch) -> None
         addresses.append(address)
         return _FakeIO()
 
-    def wrap(
-        self: ssl.SSLContext,
-        _sock: object,
-        server_hostname: str | None = None,
-    ) -> _FakeIO:
+    def wrap(self: ssl.SSLContext, _sock: object, server_hostname: str | None = None) -> _FakeIO:
         seen.append(server_hostname)
         assert self.minimum_version == ssl.TLSVersion.TLSv1_2
         return _FakeIO()
